@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import BackgroundPaths from "@/components/kokonutui/background-paths";
 import Navbar from "@/components/Navbar";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "Privacy Policy explaining what data Shawty stores, caches, and redacts.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (

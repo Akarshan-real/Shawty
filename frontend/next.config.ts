@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
-const backendUrl = (process.env.BACKEND_URL ?? "http://localhost:8080").replace(/\/$/, "");
+const rawBackendUrl = (process.env.BACKEND_URL ?? "http://localhost:8080").trim().replace(/\/$/, "");
+const backendUrl =
+  rawBackendUrl.startsWith("http://") || rawBackendUrl.startsWith("https://")
+    ? rawBackendUrl
+    : `https://${rawBackendUrl}`;
 
 const nextConfig: NextConfig = {
   cacheComponents: true,

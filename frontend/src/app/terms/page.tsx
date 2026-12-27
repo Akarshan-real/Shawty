@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import BackgroundPaths from "@/components/kokonutui/background-paths";
 import Navbar from "@/components/Navbar";
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "Terms of Service and acceptable use rules for Shawty URL Shortener.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (
