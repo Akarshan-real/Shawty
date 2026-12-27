@@ -1,0 +1,1074 @@
+openapi: 3.1.0
+info:
+  title: Shawty API
+  description: "URL shortener API with SSRF-safe URL validation, JWT auth, Redis two-way\
+    \ caching, background link renewal, and Redis-backed rate limiting."
+  license:
+    name: Apache License 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+  version: 0.0.1-SNAPSHOT
+servers:
+- url: /
+  description: Current host
+tags:
+- name: Users
+  description: "User registration, login, and profile endpoints"
+- name: Auth
+  description: JWT token refresh
+- name: Redirects
+  description: Short code resolution and HTTP 302 redirects
+- name: Admin
+  description: Admin-only log viewer endpoints (requires ROLE_ADMIN)
+- name: Health
+  description: Public health and probe endpoints
+- name: Links
+  description: Guest and authenticated URL shortening
+paths:
+  /api/users/register:
+    post:
+      tags:
+      - Users
+      summary: Register a new user account
+      description: Creates a user account and returns access + refresh JWTs.
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+        required: true
+      responses:
+        "201":
+          description: User registered
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Username or email already exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/users/login:
+    post:
+      tags:
+      - Users
+      summary: Log in with username or email
+      description: Authenticates credentials and returns access + refresh JWTs.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: Login succeeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Invalid credentials
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/me:
+    get:
+      tags:
+      - Users
+      summary: Get the signed-in user's profile
+      operationId: getMe
+      responses:
+        "200":
+          description: User profile
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+    patch:
+      tags:
+      - Users
+      summary: Update the signed-in user's profile
+      description: "Updates username, email, and/or pfp and returns refreshed tokens."
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+        required: true
+      responses:
+        "200":
+          description: Profile updated
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Username or email already exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Users
+      summary: Delete the signed-in user's account after OTP verification
+      description: Deletes the account while leaving existing short links active anonymously and evicting affected cache entries.
+      operationId: deleteMe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteAccountRequest"
+        required: true
+      responses:
+        "204":
+          description: Account deleted
+        "400":
+          description: Invalid or expired verification code
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Verification service unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/me/delete-otp:
+    post:
+      tags:
+      - Users
+      summary: Send an account deletion verification code to the signed-in user's email
+      operationId: requestDeleteOtp
+      responses:
+        "202":
+          description: Verification code sent
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OtpSentResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit or resend cooldown exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Verification service unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/me/password:
+    put:
+      tags:
+      - Users
+      summary: Change the signed-in user's password
+      operationId: changePassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+        required: true
+      responses:
+        "204":
+          description: Password updated
+        "400":
+          description: Validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Invalid access token or incorrect current password
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/me/links/{shortCode}:
+    delete:
+      tags:
+      - Links
+      summary: Delete a link owned by the signed-in user
+      operationId: deleteMyLink
+      parameters:
+      - name: shortCode
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Link deleted
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Cannot delete another user's link
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Short URL not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/me/links:
+    get:
+      tags:
+      - Links
+      summary: List links created by the signed-in user
+      operationId: listMyLinks
+      responses:
+        "200":
+          description: User's links ordered newest first
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LinkResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Links
+      summary: Shorten a URL for the signed-in user
+      operationId: shortenForCurrentUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortenLinkRequest"
+        required: true
+      responses:
+        "201":
+          description: Short link created or reused
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LinkResponse"
+        "400":
+          description: "Invalid, blocked, or unreachable URL"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Request timed out
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/links:
+    post:
+      tags:
+      - Links
+      summary: Shorten a URL anonymously
+      description: Validates the target URL asynchronously (2xx + SSRF-safe) and returns
+        a 4-character Base62 short link.
+      operationId: shorten
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShortenLinkRequest"
+        required: true
+      responses:
+        "201":
+          description: Short link created or reused
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/LinkResponse"
+        "400":
+          description: "Invalid, blocked, or unreachable URL"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Request timed out
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/auth/forgot-password:
+    post:
+      tags:
+      - Auth
+      summary: Request a password reset verification code
+      description: Emails a 6-digit OTP if an account exists for the provided email. Always returns 202 to avoid account enumeration.
+      operationId: forgotPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+        required: true
+      responses:
+        "202":
+          description: Verification code queued if account exists
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/OtpSentResponse"
+        "400":
+          description: Validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit or resend cooldown exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Verification service unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/auth/reset-password:
+    post:
+      tags:
+      - Auth
+      summary: Reset password using an emailed verification code
+      operationId: resetPassword
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+        required: true
+      responses:
+        "204":
+          description: Password reset
+        "400":
+          description: Invalid input or expired verification code
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "503":
+          description: Verification service unavailable
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: Refresh access and refresh tokens
+      description: Validates a refresh JWT from the request body and issues a fresh
+        token pair.
+      operationId: refresh
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+        required: true
+      responses:
+        "200":
+          description: Tokens refreshed
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Validation error
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Invalid or expired refresh token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /{shortUrl}:
+    get:
+      tags:
+      - Redirects
+      summary: Resolve a 4-character Base62 short code
+      description: Looks up the short code in Redis/PostgreSQL and redirects with
+        302 Found.
+      operationId: redirect
+      parameters:
+      - name: shortUrl
+        in: path
+        description: 4-character Base62 short code
+        required: true
+        schema:
+          type: string
+        example: aB3x
+      responses:
+        "302":
+          description: Redirect to original URL
+          headers:
+            Location:
+              description: Destination long URL
+              style: simple
+              schema:
+                type: string
+                format: uri
+        "404":
+          description: Short URL not found
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Short URL expired or marked unhealthy
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/users/{id}:
+    get:
+      tags:
+      - Users
+      summary: Get current user's profile
+      operationId: getUser
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: User profile
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Cannot access another user's profile
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/health:
+    get:
+      tags:
+      - Health
+      summary: Overall application health (PostgreSQL + Redis)
+      operationId: health
+      responses:
+        "200":
+          description: All dependencies are UP
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CompositeHealthDescriptor"
+                - $ref: "#/components/schemas/IndicatedHealthDescriptor"
+                - $ref: "#/components/schemas/SystemHealthDescriptor"
+        "503":
+          description: PostgreSQL or Redis is DOWN
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CompositeHealthDescriptor"
+                - $ref: "#/components/schemas/IndicatedHealthDescriptor"
+                - $ref: "#/components/schemas/SystemHealthDescriptor"
+  /api/health/readiness:
+    get:
+      tags:
+      - Health
+      summary: Readiness probe
+      operationId: readiness
+      responses:
+        "200":
+          description: Application is ready
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CompositeHealthDescriptor"
+                - $ref: "#/components/schemas/IndicatedHealthDescriptor"
+                - $ref: "#/components/schemas/SystemHealthDescriptor"
+        "503":
+          description: Application is not ready
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CompositeHealthDescriptor"
+                - $ref: "#/components/schemas/IndicatedHealthDescriptor"
+                - $ref: "#/components/schemas/SystemHealthDescriptor"
+  /api/health/liveness:
+    get:
+      tags:
+      - Health
+      summary: Liveness probe
+      operationId: liveness
+      responses:
+        "200":
+          description: Application is live
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CompositeHealthDescriptor"
+                - $ref: "#/components/schemas/IndicatedHealthDescriptor"
+                - $ref: "#/components/schemas/SystemHealthDescriptor"
+        "503":
+          description: Application liveness failed
+          content:
+            '*/*':
+              schema:
+                oneOf:
+                - $ref: "#/components/schemas/CompositeHealthDescriptor"
+                - $ref: "#/components/schemas/IndicatedHealthDescriptor"
+                - $ref: "#/components/schemas/SystemHealthDescriptor"
+  /api/admin/logs:
+    get:
+      tags:
+      - Admin
+      summary: Read recent JSON Lines from rotating log files
+      operationId: getLogs
+      parameters:
+      - name: limit
+        in: query
+        description: Maximum number of trailing lines per file (clamped 1-5000)
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1000
+      responses:
+        "200":
+          description: Recent log lines per fixed file (newest file first)
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LogFileResponse"
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: ADMIN role required
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+  /api/admin/logs/{fileName}:
+    get:
+      tags:
+      - Admin
+      summary: Download or display a single raw log file
+      operationId: getLogFile
+      parameters:
+      - name: fileName
+        in: path
+        description: "Allowed filename: shawty.log, shawty.1.log, or shawty.2.log"
+        required: true
+        schema:
+          type: string
+        example: shawty.log
+      responses:
+        "200":
+          description: Raw log file content
+          content:
+            text/plain:
+              schema:
+                type: string
+        "401":
+          description: Missing or invalid access token
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: ADMIN role required
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Log file not found or not allowed
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limit exceeded
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiError"
+      security:
+      - bearerAuth: []
+components:
+  schemas:
+    RegisterRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 4
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          minLength: 0
+        password:
+          type: string
+          maxLength: 16
+          minLength: 6
+      required:
+      - email
+      - password
+      - username
+    ApiError:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          format: int32
+        error:
+          type: string
+        message:
+          type: string
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        refreshExpiresIn:
+          type: integer
+          format: int64
+        user:
+          $ref: "#/components/schemas/UserResponse"
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum:
+          - USER
+          - ADMIN
+        pfp:
+          type: string
+          enum:
+          - ace
+          - brook
+          - buggy
+          - choppa
+          - corazon
+          - dofi
+          - enel
+          - franky
+          - jimbe
+          - law
+          - luffy
+          - merry
+          - nami
+          - robin
+          - roger
+          - sanji
+          - shanks
+          - sunny
+          - usopp
+          - yamato
+          - zoro
+    UpdateProfileRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 64
+          minLength: 4
+        email:
+          type: string
+          format: email
+          maxLength: 255
+          minLength: 0
+        pfp:
+          type: string
+          enum:
+          - ace
+          - brook
+          - buggy
+          - choppa
+          - corazon
+          - dofi
+          - enel
+          - franky
+          - jimbe
+          - law
+          - luffy
+          - merry
+          - nami
+          - robin
+          - roger
+          - sanji
+          - shanks
+          - sunny
+          - usopp
+          - yamato
+          - zoro
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+        newPassword:
+          type: string
+          maxLength: 16
+          minLength: 6
+      required:
+      - currentPassword
+      - newPassword
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+      required:
+      - email
+    ResetPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+        otp:
+          type: string
+          pattern: "\\d{6}"
+        newPassword:
+          type: string
+          maxLength: 16
+          minLength: 6
+      required:
+      - email
+      - newPassword
+      - otp
+    DeleteAccountRequest:
+      type: object
+      properties:
+        otp:
+          type: string
+          pattern: "\\d{6}"
+      required:
+      - otp
+    OtpSentResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        expiresInSeconds:
+          type: integer
+          format: int64
+        resendAfterSeconds:
+          type: integer
+          format: int64
+    LoginRequest:
+      type: object
+      properties:
+        usernameOrEmail:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - password
+      - usernameOrEmail
+    ShortenLinkRequest:
+      type: object
+      properties:
+        longUrl:
+          type: string
+          minLength: 1
+      required:
+      - longUrl
+    LinkResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        shortCode:
+          type: string
+        shortUrl:
+          type: string
+        longUrl:
+          type: string
+        userId:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+      required:
+      - refreshToken
+    CompositeHealthDescriptor:
+      allOf:
+      - $ref: "#/components/schemas/HealthDescriptor"
+      - type: object
+        properties:
+          components:
+            type: object
+            additionalProperties:
+              $ref: "#/components/schemas/HealthDescriptor"
+          details:
+            type: object
+            additionalProperties:
+              $ref: "#/components/schemas/HealthDescriptor"
+    HealthDescriptor:
+      type: object
+      properties:
+        description:
+          type: string
+        status:
+          type: string
+    IndicatedHealthDescriptor:
+      allOf:
+      - $ref: "#/components/schemas/HealthDescriptor"
+      - type: object
+        properties:
+          details:
+            type: object
+            additionalProperties: {}
+    SystemHealthDescriptor:
+      allOf:
+      - $ref: "#/components/schemas/CompositeHealthDescriptor"
+      - type: object
+        properties:
+          description:
+            type: string
+          status:
+            type: string
+          groups:
+            type: array
+            items:
+              type: string
+            uniqueItems: true
+    LogFileResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        exists:
+          type: boolean
+        size:
+          type: integer
+          format: int64
+        lastModified:
+          type: string
+          format: date-time
+        lines:
+          type: array
+          items:
+            type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: "Access JWT issued by /api/users/register, /api/users/login, or\
+        \ /api/auth/refresh."
+      name: bearerAuth
+      scheme: bearer
+      bearerFormat: JWT

@@ -1,10 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Geist } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import SmoothScroll from "@/components/SmoothScroll";
+import TopProgressBar from "@/components/TopProgressBar";
+import { cn } from "@/lib/utils";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+const lora = localFont({
+  src: [
+    {
+      path: "../../public/fonts/Lora-VariableFont_wght.ttf",
+      weight: "400 700",
+      style: "normal",
+    },
+    {
+      path: "../../public/fonts/Lora-Italic-VariableFont_wght.ttf",
+      weight: "400 700",
+      style: "italic",
+    },
+  ],
+  variable: "--font-lora",
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -21,9 +39,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={cn("h-full", "antialiased", lora.variable, geistMono.variable, "font-sans", geist.variable)}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col font-sans bg-[#030303] text-white">
+        <TopProgressBar />
+        <SmoothScroll>
+          <div className="relative z-10 flex min-h-screen w-full flex-col bg-[#030303] text-white">
+            {children}
+          </div>
+        </SmoothScroll>
+      </body>
     </html>
   );
 }

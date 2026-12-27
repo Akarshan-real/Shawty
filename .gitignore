@@ -34,3 +34,16 @@ build/
 
 ### node ###
 /node_modules
+
+### environment ###
+.env
+.env.*
+!.env.example
+
+### application logs ###
+logs/
+
+### markdown docs ###
+# Keep README.md visible; ignore all other Markdown files.
+*.md
+!README.md

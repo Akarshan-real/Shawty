@@ -1,0 +1,6 @@
+ALTER TABLE users ADD COLUMN created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE users ADD COLUMN onboarding_nudge_sent_at TIMESTAMP(6) WITH TIME ZONE;
+
+ALTER TABLE links ADD COLUMN expiry_notified_at TIMESTAMP(6) WITH TIME ZONE;
+
+CREATE INDEX idx_links_expires_at ON links (expires_at);

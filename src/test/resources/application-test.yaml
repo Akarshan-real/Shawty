@@ -1,0 +1,24 @@
+spring:
+  config:
+    import: ""
+  datasource:
+    url: jdbc:h2:mem:shawty;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    default-schema: public
+    schemas: public
+  jpa:
+    properties:
+      hibernate:
+        default_schema: public
+
+app:
+  logging:
+    dir: target/test-logs
+    max-file-size: 1MB
+  security:
+    admin-emails: admin@example.com
+    jwt:
+      secret: test-jwt-secret-must-be-at-least-32-utf8-bytes-long

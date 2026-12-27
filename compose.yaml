@@ -1,2 +1,66 @@
 services:
-  
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-shawty}
+      POSTGRES_USER: ${DB_USERNAME:-akarshan}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-shawty}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-akarshan} -d ${POSTGRES_DB:-shawty}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    environment:
+      DB_URL: ${DB_URL:-jdbc:postgresql://postgres:5432/shawty}
+      DB_USERNAME: ${DB_USERNAME:-akarshan}
+      DB_PASSWORD: ${DB_PASSWORD:-shawty}
+      DB_SCHEMA: ${DB_SCHEMA:-public}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      JWT_SECRET: ${JWT_SECRET:-c9+X4J6a1inBrSPUCaA9zQ19rAOhWqBMDGtmFnpIWC8=}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-akarshanchakraborty@gmail.com}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      LOG_DIR: ${LOG_DIR:-/app/logs}
+      LOG_MAX_FILE_SIZE: ${LOG_MAX_FILE_SIZE:-1MB}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_CLIENT_IP_HEADER: ${RATE_LIMIT_CLIENT_IP_HEADER:-}
+      JAVA_OPTS: ${JAVA_OPTS:-}
+    volumes:
+      - api_logs:/app/logs
+
+volumes:
+  postgres_data:
+  redis_data:
+  api_logs:

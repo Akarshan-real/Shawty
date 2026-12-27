@@ -1,3 +1,124 @@
 spring:
   application:
     name: shawty
+  config:
+    # Loads an optional .env file from the repo root (copy .env.example to .env). Real env vars override it.
+    import: optional:file:./.env[.properties]
+  datasource:
+    # Neon PostgreSQL. Set DB_URL like: jdbc:postgresql://<endpoint>.neon.tech/<db>?sslmode=require
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/shawty}
+    username: ${DB_USERNAME:akarshan}
+    password: ${DB_PASSWORD:shawty}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+  flyway:
+    # Schema migrations live in src/main/resources/db/migration (V1__init.sql, V2__...).
+    locations: classpath:db/migration
+    default-schema: ${DB_SCHEMA:public}
+    schemas: ${DB_SCHEMA:public}
+  jpa:
+    hibernate:
+      # Flyway owns the schema; Hibernate only validates entities against existing tables.
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        # Default PostgreSQL schema for entities/tables (set DB_SCHEMA=shawty when using a non-owner role).
+        default_schema: ${DB_SCHEMA:public}
+  data:
+    redis:
+      # Upstash Redis. Set REDIS_URL to: rediss://default:<password>@<host>:6379
+      url: ${REDIS_URL:redis://localhost:6379}
+      connect-timeout: 5s
+      timeout: 5s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Expose only the health endpoint (used by UptimeRobot / load balancers).
+        include: health
+  endpoint:
+    health:
+      # Show component statuses (db, redis, ...) without leaking connection details.
+      show-components: always
+      show-details: never
+      probes:
+        enabled: true
+
+server:
+  error:
+    # Never leak stack traces in error responses; 500s are logged server-side instead.
+    include-stacktrace: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    # Read-only public docs: disable "Try it out" for all HTTP methods.
+    supported-submit-methods: []
+
+logging:
+  level:
+    root: INFO
+    io.github.akarshanreal.shawty: INFO
+
+app:
+  cors:
+    # Comma-separated browser origins allowed to call /api/** directly (empty = none).
+    # Supports wildcard patterns like https://*.vercel.app. Same-origin proxy calls need no entry.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  logging:
+    # JSON Lines rotating logs in LOG_DIR: shawty.log, shawty.1.log, shawty.2.log.
+    dir: ${LOG_DIR:logs}
+    max-file-size: ${LOG_MAX_FILE_SIZE:1MB}
+  rate-limit:
+    # Redis fixed-window rate limits (fail open when Redis is unreachable).
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # Optional client IP header behind Cloudflare (CF-Connecting-IP) or Render (X-Forwarded-For).
+    client-ip-header: ${RATE_LIMIT_CLIENT_IP_HEADER:}
+    policies:
+      guest-shorten:
+        limit: ${RATE_LIMIT_GUEST_SHORTEN_LIMIT:20}
+        window: ${RATE_LIMIT_GUEST_SHORTEN_WINDOW:1m}
+      user-shorten:
+        limit: ${RATE_LIMIT_USER_SHORTEN_LIMIT:60}
+        window: ${RATE_LIMIT_USER_SHORTEN_WINDOW:1m}
+      user-links:
+        limit: ${RATE_LIMIT_USER_LINKS_LIMIT:120}
+        window: ${RATE_LIMIT_USER_LINKS_WINDOW:1m}
+      register:
+        limit: ${RATE_LIMIT_REGISTER_LIMIT:5}
+        window: ${RATE_LIMIT_REGISTER_WINDOW:15m}
+      login:
+        limit: ${RATE_LIMIT_LOGIN_LIMIT:10}
+        window: ${RATE_LIMIT_LOGIN_WINDOW:15m}
+      refresh:
+        limit: ${RATE_LIMIT_REFRESH_LIMIT:20}
+        window: ${RATE_LIMIT_REFRESH_WINDOW:15m}
+      redirect:
+        limit: ${RATE_LIMIT_REDIRECT_LIMIT:300}
+        window: ${RATE_LIMIT_REDIRECT_WINDOW:1m}
+      admin:
+        limit: ${RATE_LIMIT_ADMIN_LIMIT:60}
+        window: ${RATE_LIMIT_ADMIN_WINDOW:1m}
+      otp:
+        limit: ${RATE_LIMIT_OTP_LIMIT:5}
+        window: ${RATE_LIMIT_OTP_WINDOW:15m}
+  security:
+    # Comma-separated emails that register with ADMIN role.
+    admin-emails: ${ADMIN_EMAILS:akarshanchakraborty@gmail.com}
+    jwt:
+      secret: ${JWT_SECRET:c9+X4J6a1inBrSPUCaA9zQ19rAOhWqBMDGtmFnpIWC8=}
+      access-token-expiration: 5m
+      refresh-token-expiration: 7d
+  worker:
+    # Cloudflare Hono email worker (leave WORKER_URL blank to disable).
+    url: ${WORKER_URL:}
+    secret: ${WORKER_API_SECRET:}
+    public-base-url: ${PUBLIC_BASE_URL:https://api-shawty.leshgo.win}
+    notification-poll-interval: ${NOTIFICATION_POLL_INTERVAL:30m}

@@ -1,0 +1,29 @@
+# Git & IDE
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+
+# Build outputs & caches
+target/
+build/
+.mvn/wrapper/maven-wrapper.jar
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & docs
+logs/
+*.md
+docs/
+
+# Separate apps (not part of backend Docker image)
+frontend/
+worker/
+node_modules/
