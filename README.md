@@ -513,57 +513,6 @@ This section summarizes what the Next.js frontend ([`frontend/`](frontend/)) nee
 
 ---
 
-## Getting Started
-
-### Prerequisites
-- **JDK 21** (Eclipse Adoptium recommended)
-- **PostgreSQL** (or a **Neon** project) — required for the app to start
-- **Redis** (or an **Upstash** database) — optional at runtime; if unreachable, the app falls back to PostgreSQL
-- **Node.js** only if you work on `frontend/` or `worker/`
-
-### Backend
-
-```powershell
-# PowerShell (Windows) — point JAVA_HOME at JDK 21
-$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'
-
-# --- Configure Neon + Upstash ---
-# Create your local .env from the template, then edit it with your real values
-Copy-Item .env.example .env
-
-# Compile
-.\mvnw.cmd -q -DskipTests compile
-
-# Run from the repo root so ./.env is found
-.\mvnw.cmd spring-boot:run
-
-# Verify the full health check (PostgreSQL + Redis) in another terminal
-curl.exe http://localhost:8080/api/health
-# Same result via Actuator: http://localhost:8080/actuator/health
-```
-
-> Prefer shell environment variables? Set `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SCHEMA`, `REDIS_URL`, `JWT_SECRET`, `ADMIN_EMAILS`, `CORS_ALLOWED_ORIGINS`, `LOG_DIR`, and `LOG_MAX_FILE_SIZE` in your terminal or IDE run configuration — they override `.env`. With nothing set, the app falls back to local dev defaults (`jdbc:postgresql://localhost:5432/shawty` with `shawty`/`shawty`, `DB_SCHEMA=public`, `redis://localhost:6379`, no admin emails, no CORS origins, `logs/`, `1MB`). The JDBC driver requires the `jdbc:` prefix; Neon connection strings start with `postgresql://`, so convert them. Flyway applies pending migrations from `src/main/resources/db/migration/` on startup, and Hibernate validates the entities against the resulting schema (`ddl-auto: validate`). Logs are created under `logs/` (gitignored) unless `LOG_DIR` is set.
-
-### Frontend (`frontend/`)
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Worker (`worker/`)
-
-```bash
-cd worker
-npm install
-npm run dev        # local Cloudflare dev via cf CLI
-npm run typecheck
-npm run build
-```
-
----
-
 ## Roadmap
 
 Planned work lives in [`Target.md`](Target.md). Highlights:

@@ -54,7 +54,7 @@ function InputOTPSlot({
       data-slot="input-otp-slot"
       data-active={isActive}
       className={cn(
-        "relative flex size-10 items-center justify-center border-y border-r border-white/25 bg-black/50 text-sm font-mono text-white transition-all outline-none first:rounded-l-lg first:border-l last:rounded-r-lg aria-invalid:border-red-500/70 data-[active=true]:z-10 data-[active=true]:border-white data-[active=true]:ring-2 data-[active=true]:ring-white/25",
+        "relative flex size-12 items-center justify-center border-y border-r border-white/25 bg-black/50 text-lg font-mono text-white transition-all outline-none first:rounded-l-lg first:border-l last:rounded-r-lg aria-invalid:border-red-500/70 data-[active=true]:z-10 data-[active=true]:border-white data-[active=true]:ring-2 data-[active=true]:ring-white/25",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ function InputOTPSlot({
       {char}
       {hasFakeCaret && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <div className="h-4 w-px animate-caret-blink bg-white duration-1000" />
+          <div className="h-5 w-px animate-caret-blink bg-white duration-1000" />
         </div>
       )}
     </div>

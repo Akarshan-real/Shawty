@@ -68,10 +68,13 @@ logging:
     io.github.akarshanreal.shawty: INFO
 
 app:
+  # Single boolean switch for environment URLs (true = production domains, false = localhost defaults).
+  prod: ${PROD:false}
   cors:
-    # Comma-separated browser origins allowed to call /api/** directly (empty = none).
-    # Supports wildcard patterns like https://*.vercel.app. Same-origin proxy calls need no entry.
+    # Explicit CORS override; when blank, follows PROD (DEV_CORS_ALLOWED_ORIGINS vs PROD_CORS_ALLOWED_ORIGINS).
     allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    dev-allowed-origins: ${DEV_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+    prod-allowed-origins: ${PROD_CORS_ALLOWED_ORIGINS:https://shawty.leshgo.win}
   logging:
     # JSON Lines rotating logs in LOG_DIR: shawty.log, shawty.1.log, shawty.2.log.
     dir: ${LOG_DIR:logs}
@@ -117,8 +120,16 @@ app:
       access-token-expiration: 5m
       refresh-token-expiration: 7d
   worker:
-    # Cloudflare Hono email worker (leave WORKER_URL blank to disable).
+    # Cloudflare Hono email worker (set WORKER_API_SECRET to enable; URLs follow PROD unless explicitly overridden).
     url: ${WORKER_URL:}
+    dev-url: ${DEV_WORKER_URL:http://localhost:5173}
+    prod-url: ${PROD_WORKER_URL:https://worker-shawty.leshgo.win}
     secret: ${WORKER_API_SECRET:}
-    public-base-url: ${PUBLIC_BASE_URL:https://api-shawty.leshgo.win}
+    public-base-url: ${PUBLIC_BASE_URL:}
+    dev-public-base-url: ${DEV_PUBLIC_BASE_URL:http://localhost:8080}
+    prod-public-base-url: ${PROD_PUBLIC_BASE_URL:https://api-shawty.leshgo.win}
     notification-poll-interval: ${NOTIFICATION_POLL_INTERVAL:30m}
+  abstract-email:
+    # Abstract Email Intelligence (Email Reputation API v1).
+    api-key: ${ABSTRACT_EMAIL_INTELLIGENCE_API_KEY:}
+    base-url: ${ABSTRACT_EMAIL_INTELLIGENCE_BASE_URL:https://emailreputation.abstractapi.com/v1/}

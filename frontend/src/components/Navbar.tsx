@@ -22,14 +22,14 @@ const Navbar = ({ className = "" }: { className?: string }) => {
             : `px-3 py-1 cursor-pointer hover:text-white duration-300 ease-in-out ${glow}`;
 
     return (
-        <nav className={`fixed top-5 left-0 right-0 z-50 text-white/70 text-2xl w-full flex items-center justify-between h-10 px-5 ${className}`}>
+        <nav className={`fixed top-4 sm:top-5 left-0 right-0 z-50 text-white/70 text-lg sm:text-2xl w-full flex items-center justify-between h-10 px-4 sm:px-5 ${className}`}>
             <Link
                 href="/"
                 aria-current={pathname === "/" ? "page" : undefined}
                 onClick={(e) => {
                     if (pathname === "/") e.preventDefault();
                 }}
-                className={`${linkClass("/")} text-2xl`}
+                className={`${linkClass("/")} text-xl sm:text-2xl`}
             >
                 Shawty
             </Link>

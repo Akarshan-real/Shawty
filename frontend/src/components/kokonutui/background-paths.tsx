@@ -371,7 +371,7 @@ export default function BackgroundPaths({
         className="pointer-events-none absolute inset-0"
         style={{
           maskImage:
-            "linear-gradient(to bottom, transparent, #000 15%, #000 85%, transparent), radial-gradient(ellipse 40% 32% at 50% 50%, rgb(0 0 0 / 0.3), #000)",
+            "linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent), radial-gradient(ellipse 35% 28% at 50% 50%, rgb(0 0 0 / 0.4), #000)",
           maskComposite: "intersect",
           WebkitMaskComposite: "source-in",
         }}

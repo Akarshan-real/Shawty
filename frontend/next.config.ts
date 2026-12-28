@@ -1,15 +1,17 @@
 import type { NextConfig } from "next";
+import { getBackendUrl, getSiteUrl, PROD } from "./src/lib/env";
 
-const rawBackendUrl = (process.env.BACKEND_URL ?? "http://localhost:8080").trim().replace(/\/$/, "");
-const backendUrl =
-  rawBackendUrl.startsWith("http://") || rawBackendUrl.startsWith("https://")
-    ? rawBackendUrl
-    : `https://${rawBackendUrl}`;
+const backendUrl = getBackendUrl();
+const siteUrl = getSiteUrl();
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
+  env: {
+    NEXT_PUBLIC_PROD: String(PROD),
+    NEXT_PUBLIC_SITE_URL: siteUrl,
+  },
   turbopack: {
     rules: {
       "*.css": {

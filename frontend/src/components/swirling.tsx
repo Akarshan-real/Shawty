@@ -1,6 +1,8 @@
 "use client";
 
-function Swirling(props: React.ComponentProps<"svg">) {
+import { cn } from "@/lib/utils";
+
+function Swirling({ className, ...props }: React.ComponentProps<"svg">) {
   return (
     <>
       <style>{`
@@ -32,7 +34,12 @@ function Swirling(props: React.ComponentProps<"svg">) {
             loading-ui-swirling-spin calc(var(--duration, 1.5s) * 1.333333) linear infinite;
         }
       `}</style>
-      <svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg" {...props}>
+      <svg
+        viewBox="0 0 800 800"
+        xmlns="http://www.w3.org/2000/svg"
+        className={cn("text-white", className)}
+        {...props}
+      >
         <circle
           className="loading-ui-swirling-circle"
           cx="400"

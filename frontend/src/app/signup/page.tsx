@@ -12,8 +12,11 @@ import { Swirling } from "@/components/swirling";
 import { Input as HoverInput } from "@/components/ui/hover-input";
 import { LiquidButton } from "@/components/ui/liquid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { useAuthStore } from "@/hooks/useZustand";
 import { ApiRequestError, registerUser } from "@/lib/api";
+import { registerSchema } from "@/lib/schemas";
+import { zodResolver } from "@/lib/zod-resolver";
 
 interface SignupFormValues {
     username: string;
@@ -25,7 +28,6 @@ export default function SignupPage() {
     const router = useRouter();
     const setAuth = useAuthStore((state) => state.setAuth);
     const hasHydrated = useAuthStore((state) => state.hasHydrated);
-    const [serverError, setServerError] = useState<string | null>(null);
 
     const {
         register,
@@ -33,6 +35,7 @@ export default function SignupPage() {
         watch,
         formState: { errors, isSubmitting },
     } = useForm<SignupFormValues>({
+        resolver: zodResolver(registerSchema),
         defaultValues: {
             username: "",
             email: "",
@@ -45,7 +48,6 @@ export default function SignupPage() {
     const passwordValue = watch("password") ?? "";
 
     const onSubmit = async (values: SignupFormValues) => {
-        setServerError(null);
         try {
             const auth = await registerUser({
                 username: values.username.trim(),
@@ -53,13 +55,22 @@ export default function SignupPage() {
                 password: values.password,
             });
             setAuth(auth);
+            toast.add({
+                type: "success",
+                title: "Account created",
+                description: `Welcome to Shawty, ${auth.user.username}!`,
+            });
             router.push("/");
         } catch (err) {
-            if (err instanceof ApiRequestError) {
-                setServerError(err.message);
-            } else {
-                setServerError("Could not reach the server. Please try again.");
-            }
+            const message =
+                err instanceof ApiRequestError
+                    ? err.message
+                    : "Could not reach the server. Please try again.";
+            toast.add({
+                type: "error",
+                title: "Sign up failed",
+                description: message,
+            });
         }
     };
 
@@ -67,22 +78,22 @@ export default function SignupPage() {
         <div className="min-h-screen w-full flex flex-col bg-[#030303] text-white">
             <BackgroundPaths
                 id="upperDiv"
-                className="min-h-screen w-full flex flex-col items-center justify-start bg-[#030303] text-white relative"
+                className="min-h-screen w-full flex flex-col items-center justify-start bg-[#030303] text-white relative pt-24 pb-10"
             >
                 <Navbar />
 
-            <div className="py-16 px-10 sm:px-24 rounded-full bg-[rgba(135,135,135,0.13)] w-280 max-w-[95vw] min-h-130 my-auto flex flex-col justify-center items-center">
+            <div className="py-12 px-6 sm:py-16 sm:px-12 md:px-24 rounded-3xl md:rounded-full bg-[rgba(135,135,135,0.13)] w-full max-w-[92vw] sm:max-w-[95vw] lg:w-280 min-h-0 md:min-h-130 my-auto flex flex-col justify-center items-center">
                 {!hasHydrated ? (
                     <div className="w-full flex flex-col md:flex-row items-center justify-center gap-10 md:gap-16">
+                        <div className="flex flex-col items-center gap-4">
+                            <Skeleton className="h-36 w-36 rounded-2xl" />
+                            <Skeleton className="h-4 w-52" />
+                        </div>
                         <div className="w-full max-w-sm flex flex-col items-center gap-6">
                             <Skeleton className="h-12 w-full rounded-md" />
                             <Skeleton className="h-12 w-full rounded-md" />
                             <Skeleton className="h-12 w-full rounded-md" />
                             <Skeleton className="h-12 w-full rounded-full" />
-                        </div>
-                        <div className="flex flex-col items-center gap-4">
-                            <Skeleton className="h-36 w-36 rounded-2xl" />
-                            <Skeleton className="h-4 w-52" />
                         </div>
                     </div>
                 ) : (
@@ -92,10 +103,28 @@ export default function SignupPage() {
                     transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                     className="w-full flex flex-col md:flex-row items-center justify-center gap-10 md:gap-16"
                 >
-                    <motion.form
+                    <motion.div
                         initial={{ opacity: 0, x: -12 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.35, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+                        className="flex flex-col items-center gap-3 text-center shrink-0"
+                    >
+                        <img
+                            src="/icons/signup.png"
+                            alt="Sign Up"
+                            width={144}
+                            height={144}
+                            className="h-24 w-24 sm:h-36 sm:w-36 object-contain"
+                        />
+                        <p className="text-sm text-white/70">
+                            Already have an account? <Link href="/login" className="text-white underline">Log in</Link>
+                        </p>
+                    </motion.div>
+
+                    <motion.form
+                        initial={{ opacity: 0, x: 12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
                         onSubmit={handleSubmit(onSubmit)}
                         noValidate
                         className="w-full max-w-sm flex flex-col items-center gap-6"
@@ -107,11 +136,7 @@ export default function SignupPage() {
                                 label="Username (4-64 chars)"
                                 value={usernameValue}
                                 autoComplete="username"
-                                {...register("username", {
-                                    required: "Username is required.",
-                                    minLength: { value: 4, message: "Username must be at least 4 characters." },
-                                    maxLength: { value: 64, message: "Username must be at most 64 characters." },
-                                })}
+                                {...register("username")}
                             />
                             {errors.username && (
                                 <p role="alert" className="mt-1 text-sm text-red-400">
@@ -127,10 +152,7 @@ export default function SignupPage() {
                                 label="Email"
                                 value={emailValue}
                                 autoComplete="email"
-                                {...register("email", {
-                                    required: "Email is required.",
-                                    maxLength: { value: 255, message: "Email must be at most 255 characters." },
-                                })}
+                                {...register("email")}
                             />
                             {errors.email && (
                                 <p role="alert" className="mt-1 text-sm text-red-400">
@@ -146,11 +168,7 @@ export default function SignupPage() {
                                 label="Password (6-16 chars)"
                                 value={passwordValue}
                                 autoComplete="new-password"
-                                {...register("password", {
-                                    required: "Password is required.",
-                                    minLength: { value: 6, message: "Password must be at least 6 characters." },
-                                    maxLength: { value: 16, message: "Password must be at most 16 characters." },
-                                })}
+                                {...register("password")}
                             />
                             {errors.password && (
                                 <p role="alert" className="mt-1 text-sm text-red-400">
@@ -158,10 +176,6 @@ export default function SignupPage() {
                                 </p>
                             )}
                         </div>
-
-                        {serverError && (
-                            <p role="alert" className="text-sm text-red-400">{serverError}</p>
-                        )}
 
                         <LiquidButton
                             type="submit"
@@ -179,24 +193,6 @@ export default function SignupPage() {
                             )}
                         </LiquidButton>
                     </motion.form>
-
-                    <motion.div
-                        initial={{ opacity: 0, x: 12 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.35, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-                        className="flex flex-col items-center gap-3 text-center shrink-0"
-                    >
-                        <img
-                            src="/icons/signup.png"
-                            alt="Sign Up"
-                            width={144}
-                            height={144}
-                            className="h-36 w-36 object-contain"
-                        />
-                        <p className="text-sm text-white/70">
-                            Already have an account? <Link href="/login" className="text-white underline">Log in</Link>
-                        </p>
-                    </motion.div>
                 </motion.div>
                 )}
             </div>

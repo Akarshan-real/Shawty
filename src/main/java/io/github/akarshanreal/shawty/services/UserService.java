@@ -172,6 +172,15 @@ public class UserService {
                 .ifPresent(user -> otpService.requestOtp(user, OtpPurpose.PASSWORD_RESET));
     }
 
+    @Transactional(readOnly = true)
+    public void verifyPasswordResetOtp(String email, String otp) {
+        String normalizedEmail = normalize(email, NormalizeType.EMAIL);
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new InvalidRequestException("Invalid or expired verification code."));
+
+        otpService.verify(user, OtpPurpose.PASSWORD_RESET, otp);
+    }
+
     @Transactional
     public void resetPasswordWithOtp(String email, String otp, String newPassword) {
         String normalizedEmail = normalize(email, NormalizeType.EMAIL);

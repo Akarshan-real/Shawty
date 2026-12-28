@@ -1,9 +1,11 @@
 package io.github.akarshanreal.shawty;
 
+import io.github.akarshanreal.shawty.dtos.EmailIntelligenceResult;
 import io.github.akarshanreal.shawty.enums.EmailReason;
 import io.github.akarshanreal.shawty.models.Link;
 import io.github.akarshanreal.shawty.repositories.LinkRepository;
 import io.github.akarshanreal.shawty.repositories.UserRepository;
+import io.github.akarshanreal.shawty.services.AbstractEmailIntelligenceService;
 import io.github.akarshanreal.shawty.services.UrlValidator;
 import io.github.akarshanreal.shawty.services.WorkerEmailService;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +84,9 @@ class ApiIntegrationTest {
 
     @MockitoBean
     private WorkerEmailService workerEmailService;
+
+    @MockitoBean
+    private AbstractEmailIntelligenceService abstractEmailIntelligenceService;
 
     private MockMvc mockMvc;
     private final Map<String, String> redisStore = new ConcurrentHashMap<>();
@@ -388,6 +393,16 @@ class ApiIntegrationTest {
                 eq(EmailReason.PASSWORD_RESET_OTP), resetOtpCaptor.capture(), eq(10));
         String resetOtp = resetOtpCaptor.getValue();
 
+        mockMvc.perform(post("/api/auth/verify-reset-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"otptest@example.com\",\"otp\":\"000000\"}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/auth/verify-reset-otp")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"otptest@example.com\",\"otp\":\"" + resetOtp + "\"}"))
+                .andExpect(status().isNoContent());
+
         mockMvc.perform(post("/api/auth/reset-password")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"otptest@example.com\",\"otp\":\"" + resetOtp + "\",\"newPassword\":\"newpass2\"}"))
@@ -421,5 +436,56 @@ class ApiIntegrationTest {
         Link keptAnonLink = linkRepository.findByShortUrl(shortCode).orElseThrow();
         assertNull(keptAnonLink.getUser());
         assertTrue(redisStore.keySet().stream().noneMatch(key -> key.startsWith("link:code:") || key.startsWith("link:long:")));
+    }
+
+    @Test
+    void adminEmailIntelligenceRequiresAdminAndReturnsResult() throws Exception {
+        mockMvc.perform(get("/api/admin/email-intelligence").param("email", "press@figma.com"))
+                .andExpect(status().isUnauthorized());
+
+        String userToken = registerAndGetAccessToken("regularuser", "regular@example.com", "secret123");
+        mockMvc.perform(get("/api/admin/email-intelligence")
+                        .param("email", "press@figma.com")
+                        .header("Authorization", "Bearer " + userToken))
+                .andExpect(status().isForbidden());
+
+        String adminToken = registerAndGetAccessToken("adminuser", "admin@example.com", "secret123");
+        when(abstractEmailIntelligenceService.inspect("press@figma.com"))
+                .thenReturn(new EmailIntelligenceResult(
+                        "press@figma.com",
+                        "deliverable",
+                        "valid_email",
+                        true,
+                        true,
+                        true,
+                        0.95,
+                        false,
+                        false,
+                        true,
+                        false,
+                        "low",
+                        "low",
+                        "Figma",
+                        "figma.com"
+                ));
+
+        mockMvc.perform(get("/api/admin/email-intelligence")
+                        .param("email", "press@figma.com")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("press@figma.com"))
+                .andExpect(jsonPath("$.deliverabilityStatus").value("deliverable"))
+                .andExpect(jsonPath("$.organizationName").value("Figma"))
+                .andExpect(jsonPath("$.domain").value("figma.com"));
+    }
+
+    private String registerAndGetAccessToken(String username, String email, String password) throws Exception {
+        MvcResult result = mockMvc.perform(post("/api/users/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + username + "\",\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString())
+                .get("accessToken").asString();
     }
 }

@@ -6,8 +6,7 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 import { useAuthStore, type AuthResponsePayload } from "@/hooks/useZustand";
-
-const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "");
+import { API_BASE_URL } from "@/lib/env";
 
 export interface ApiErrorBody {
   timestamp?: string;

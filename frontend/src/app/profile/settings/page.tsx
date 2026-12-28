@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/input-otp";
 import { LiquidButton } from "@/components/ui/liquid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { useAuthStore } from "@/hooks/useZustand";
 import {
   ApiRequestError,
@@ -29,6 +30,12 @@ import {
   requestAccountDeleteOtp,
   updateProfile,
 } from "@/lib/api";
+import {
+  changePasswordSchema,
+  otpSchema,
+  profileFormSchema,
+} from "@/lib/schemas";
+import { zodResolver } from "@/lib/zod-resolver";
 import { DEFAULT_PFP, formatPfpLabel, getPfpSrc, type PFP } from "@/types/Pfp";
 
 interface ProfileFormValues {
@@ -52,23 +59,10 @@ export default function ProfileSettingsPage() {
 
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [avatarSaving, setAvatarSaving] = useState(false);
-  const [avatarStatus, setAvatarStatus] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const [editingDetails, setEditingDetails] = useState(false);
   const [editingPassword, setEditingPassword] = useState(false);
   const [settingsLoading, setSettingsLoading] = useState(true);
-  const [profileStatus, setProfileStatus] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
-
-  const [passwordStatus, setPasswordStatus] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteOtpSent, setDeleteOtpSent] = useState(false);
@@ -76,10 +70,6 @@ export default function ProfileSettingsPage() {
   const [deleteDeleting, setDeleteDeleting] = useState(false);
   const [deleteCooldown, setDeleteCooldown] = useState(0);
   const [deleteOtp, setDeleteOtp] = useState("");
-  const [deleteStatus, setDeleteStatus] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const {
     register: registerProfile,
@@ -88,6 +78,7 @@ export default function ProfileSettingsPage() {
     watch: watchProfile,
     formState: { errors: profileErrors, isSubmitting: profileSubmitting },
   } = useForm<ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
     defaultValues: {
       username: "",
       email: "",
@@ -101,6 +92,7 @@ export default function ProfileSettingsPage() {
     watch: watchPassword,
     formState: { errors: passwordErrors, isSubmitting: passwordSubmitting },
   } = useForm<PasswordFormValues>({
+    resolver: zodResolver(changePasswordSchema),
     defaultValues: {
       currentPassword: "",
       newPassword: "",
@@ -172,19 +164,20 @@ export default function ProfileSettingsPage() {
 
   const handleSaveAvatar = async (pfp: PFP) => {
     setAvatarSaving(true);
-    setAvatarStatus(null);
     try {
       const updatedAuth = await updateProfile({ pfp });
       setAuth(updatedAuth);
       setAvatarOpen(false);
-      setAvatarStatus({
+      toast.add({
         type: "success",
-        text: `Avatar updated to ${formatPfpLabel(pfp)}.`,
+        title: "Avatar saved",
+        description: `Avatar updated to ${formatPfpLabel(pfp)}.`,
       });
     } catch (err) {
-      setAvatarStatus({
+      toast.add({
         type: "error",
-        text:
+        title: "Avatar update failed",
+        description:
           err instanceof ApiRequestError
             ? err.message
             : "Could not update avatar. Please try again.",
@@ -195,7 +188,6 @@ export default function ProfileSettingsPage() {
   };
 
   const onSubmitProfile = async (values: ProfileFormValues) => {
-    setProfileStatus(null);
     try {
       const updatedAuth = await updateProfile({
         username: values.username.trim(),
@@ -203,14 +195,16 @@ export default function ProfileSettingsPage() {
       });
       setAuth(updatedAuth);
       setEditingDetails(false);
-      setProfileStatus({
+      toast.add({
         type: "success",
-        text: "Profile details saved.",
+        title: "Profile saved",
+        description: "Your account details were updated.",
       });
     } catch (err) {
-      setProfileStatus({
+      toast.add({
         type: "error",
-        text:
+        title: "Profile update failed",
+        description:
           err instanceof ApiRequestError
             ? err.message
             : "Could not update profile details.",
@@ -219,7 +213,6 @@ export default function ProfileSettingsPage() {
   };
 
   const onSubmitPassword = async (values: PasswordFormValues) => {
-    setPasswordStatus(null);
     try {
       await changePassword({
         currentPassword: values.currentPassword,
@@ -227,14 +220,16 @@ export default function ProfileSettingsPage() {
       });
       resetPasswordForm({ currentPassword: "", newPassword: "" });
       setEditingPassword(false);
-      setPasswordStatus({
+      toast.add({
         type: "success",
-        text: "Password updated.",
+        title: "Password updated",
+        description: "Your password has been changed.",
       });
     } catch (err) {
-      setPasswordStatus({
+      toast.add({
         type: "error",
-        text:
+        title: "Password update failed",
+        description:
           err instanceof ApiRequestError
             ? err.message
             : "Could not update password.",
@@ -247,16 +242,20 @@ export default function ProfileSettingsPage() {
       return;
     }
     setDeleteSendingOtp(true);
-    setDeleteStatus(null);
     try {
       const res = await requestAccountDeleteOtp();
       setDeleteOtpSent(true);
       setDeleteCooldown(res.resendAfterSeconds);
-      setDeleteStatus({ type: "success", text: res.message });
+      toast.add({
+        type: "success",
+        title: "Code sent",
+        description: res.message,
+      });
     } catch (err) {
-      setDeleteStatus({
+      toast.add({
         type: "error",
-        text:
+        title: "Could not send code",
+        description:
           err instanceof ApiRequestError
             ? err.message
             : "Could not send verification code.",
@@ -268,19 +267,32 @@ export default function ProfileSettingsPage() {
 
   const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (deleteDeleting || !/^\d{6}$/.test(deleteOtp.trim())) {
+    const parsedOtp = otpSchema.safeParse(deleteOtp);
+    if (deleteDeleting || !parsedOtp.success) {
+      if (!parsedOtp.success) {
+        toast.add({
+          type: "error",
+          title: "Invalid code",
+          description: parsedOtp.error.issues[0]?.message ?? "Enter the 6-digit code.",
+        });
+      }
       return;
     }
     setDeleteDeleting(true);
-    setDeleteStatus(null);
     try {
       await deleteAccount(deleteOtp.trim());
       clearAuth();
+      toast.add({
+        type: "success",
+        title: "Account deleted",
+        description: "Your profile was removed. Existing short links stay anonymous.",
+      });
       router.replace("/");
     } catch (err) {
-      setDeleteStatus({
+      toast.add({
         type: "error",
-        text:
+        title: "Deletion failed",
+        description:
           err instanceof ApiRequestError
             ? err.message
             : "Could not delete account.",
@@ -391,7 +403,6 @@ export default function ProfileSettingsPage() {
               type="button"
               variant="dark"
               onClick={() => {
-                setAvatarStatus(null);
                 setAvatarOpen((prev) => !prev);
               }}
               aria-expanded={avatarOpen}
@@ -400,17 +411,6 @@ export default function ProfileSettingsPage() {
               {avatarOpen ? "Hide Avatars" : "Change Avatar"}
             </LiquidButton>
           </div>
-
-          {avatarStatus && (
-            <p
-              role={avatarStatus.type === "error" ? "alert" : "status"}
-              className={`text-sm ${
-                avatarStatus.type === "error" ? "text-red-400" : "text-emerald-400"
-              }`}
-            >
-              {avatarStatus.text}
-            </p>
-          )}
 
           <AnimatePresence initial={false}>
             {avatarOpen && (
@@ -468,25 +468,11 @@ export default function ProfileSettingsPage() {
                     </div>
                   </div>
 
-                  {profileStatus && (
-                    <p
-                      role={profileStatus.type === "error" ? "alert" : "status"}
-                      className={`text-sm ${
-                        profileStatus.type === "error"
-                          ? "text-red-400"
-                          : "text-emerald-400"
-                      }`}
-                    >
-                      {profileStatus.text}
-                    </p>
-                  )}
-
                   <div className="mt-auto pt-2">
                     <LiquidButton
                       type="button"
                       variant="dark"
                       onClick={() => {
-                        setProfileStatus(null);
                         resetProfileForm({
                           username: user.username,
                           email: user.email,
@@ -517,17 +503,7 @@ export default function ProfileSettingsPage() {
                       label="Username (4-64 chars)"
                       value={usernameValue}
                       autoComplete="username"
-                      {...registerProfile("username", {
-                        required: "Username is required.",
-                        minLength: {
-                          value: 4,
-                          message: "Username must be at least 4 characters.",
-                        },
-                        maxLength: {
-                          value: 64,
-                          message: "Username must be at most 64 characters.",
-                        },
-                      })}
+                      {...registerProfile("username")}
                     />
                     {profileErrors.username && (
                       <p role="alert" className="mt-1 text-xs text-red-400">
@@ -543,13 +519,7 @@ export default function ProfileSettingsPage() {
                       label="Email"
                       value={emailValue}
                       autoComplete="email"
-                      {...registerProfile("email", {
-                        required: "Email is required.",
-                        maxLength: {
-                          value: 255,
-                          message: "Email must be at most 255 characters.",
-                        },
-                      })}
+                      {...registerProfile("email")}
                     />
                     {profileErrors.email && (
                       <p role="alert" className="mt-1 text-xs text-red-400">
@@ -557,19 +527,6 @@ export default function ProfileSettingsPage() {
                       </p>
                     )}
                   </div>
-
-                  {profileStatus && (
-                    <p
-                      role={profileStatus.type === "error" ? "alert" : "status"}
-                      className={`text-sm ${
-                        profileStatus.type === "error"
-                          ? "text-red-400"
-                          : "text-emerald-400"
-                      }`}
-                    >
-                      {profileStatus.text}
-                    </p>
-                  )}
 
                   <div className="mt-auto pt-2 flex items-center gap-2">
                     <LiquidButton
@@ -598,7 +555,6 @@ export default function ProfileSettingsPage() {
                       disabled={profileSubmitting}
                       onClick={() => {
                         setEditingDetails(false);
-                        setProfileStatus(null);
                         resetProfileForm({
                           username: user.username,
                           email: user.email,
@@ -644,25 +600,11 @@ export default function ProfileSettingsPage() {
                     Forgot password?
                   </Link>
 
-                  {passwordStatus && (
-                    <p
-                      role={passwordStatus.type === "error" ? "alert" : "status"}
-                      className={`text-sm ${
-                        passwordStatus.type === "error"
-                          ? "text-red-400"
-                          : "text-emerald-400"
-                      }`}
-                    >
-                      {passwordStatus.text}
-                    </p>
-                  )}
-
                   <div className="mt-auto pt-2">
                     <LiquidButton
                       type="button"
                       variant="dark"
                       onClick={() => {
-                        setPasswordStatus(null);
                         resetPasswordForm({ currentPassword: "", newPassword: "" });
                         setEditingPassword(true);
                       }}
@@ -690,9 +632,7 @@ export default function ProfileSettingsPage() {
                       label="Current Password"
                       value={currentPasswordValue}
                       autoComplete="current-password"
-                      {...registerPassword("currentPassword", {
-                        required: "Current password is required.",
-                      })}
+                      {...registerPassword("currentPassword")}
                     />
                     {passwordErrors.currentPassword && (
                       <p role="alert" className="mt-1 text-xs text-red-400">
@@ -708,17 +648,7 @@ export default function ProfileSettingsPage() {
                       label="New Password (6-16 chars)"
                       value={newPasswordValue}
                       autoComplete="new-password"
-                      {...registerPassword("newPassword", {
-                        required: "New password is required.",
-                        minLength: {
-                          value: 6,
-                          message: "Password must be at least 6 characters.",
-                        },
-                        maxLength: {
-                          value: 16,
-                          message: "Password must be at most 16 characters.",
-                        },
-                      })}
+                      {...registerPassword("newPassword")}
                     />
                     {passwordErrors.newPassword && (
                       <p role="alert" className="mt-1 text-xs text-red-400">
@@ -734,19 +664,6 @@ export default function ProfileSettingsPage() {
                       </Link>
                     </div>
                   </div>
-
-                  {passwordStatus && (
-                    <p
-                      role={passwordStatus.type === "error" ? "alert" : "status"}
-                      className={`text-sm ${
-                        passwordStatus.type === "error"
-                          ? "text-red-400"
-                          : "text-emerald-400"
-                      }`}
-                    >
-                      {passwordStatus.text}
-                    </p>
-                  )}
 
                   <div className="mt-auto pt-2 flex items-center gap-2">
                     <LiquidButton
@@ -775,7 +692,6 @@ export default function ProfileSettingsPage() {
                       disabled={passwordSubmitting}
                       onClick={() => {
                         setEditingPassword(false);
-                        setPasswordStatus(null);
                         resetPasswordForm({ currentPassword: "", newPassword: "" });
                       }}
                       className="bg-white px-5 shrink-0"
@@ -795,7 +711,7 @@ export default function ProfileSettingsPage() {
             <div>
               <h2 className="text-lg font-semibold text-red-300">Danger Zone</h2>
               <p className="text-sm text-white/60">
-                Permanently delete your account via email OTP verification. Your shortened links stay active anonymously.
+                Delete your account. Your links stay active.
               </p>
             </div>
 
@@ -804,7 +720,6 @@ export default function ProfileSettingsPage() {
                 type="button"
                 variant="destructive"
                 onClick={() => {
-                  setDeleteStatus(null);
                   setDeleteOtp("");
                   setDeleteOpen(true);
                 }}
@@ -823,7 +738,6 @@ export default function ProfileSettingsPage() {
                 disabled={deleteDeleting}
                 onClick={() => {
                   setDeleteOpen(false);
-                  setDeleteStatus(null);
                   setDeleteOtp("");
                 }}
                 className="bg-white px-5 shrink-0"
@@ -843,7 +757,7 @@ export default function ProfileSettingsPage() {
                 onSubmit={handleConfirmDeleteAccount}
                 className="overflow-hidden border-t border-red-500/20 pt-5 flex flex-col gap-4"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
                   <div className="flex flex-col gap-2">
                     <span className="text-xs text-white/60">
                       Enter 6-digit OTP
@@ -852,6 +766,7 @@ export default function ProfileSettingsPage() {
                       maxLength={6}
                       pattern={REGEXP_ONLY_DIGITS}
                       value={deleteOtp}
+                      disabled={!deleteOtpSent || deleteDeleting}
                       onChange={setDeleteOtp}
                       autoComplete="one-time-code"
                     >
@@ -872,15 +787,15 @@ export default function ProfileSettingsPage() {
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
                     <LiquidButton
                       type="button"
-                      size="sm"
+                      size="default"
                       variant="dark"
                       disabled={deleteSendingOtp || deleteCooldown > 0 || deleteDeleting}
                       onClick={handleSendDeleteOtp}
-                      className="whitespace-nowrap"
+                      className="whitespace-nowrap px-6"
                     >
                       {deleteSendingOtp ? (
                         <>
-                          <Swirling className="size-3.5 shrink-0" />
+                          <Swirling className="size-4 shrink-0" />
                           Sending...
                         </>
                       ) : deleteCooldown > 0 ? (
@@ -894,14 +809,14 @@ export default function ProfileSettingsPage() {
 
                     <LiquidButton
                       type="submit"
-                      size="sm"
+                      size="default"
                       variant="destructive"
                       disabled={deleteDeleting || !/^\d{6}$/.test(deleteOtp.trim())}
-                      className="whitespace-nowrap"
+                      className="whitespace-nowrap px-6"
                     >
                       {deleteDeleting ? (
                         <>
-                          <Swirling className="size-3.5 shrink-0" />
+                          <Swirling className="size-4 shrink-0" />
                           Deleting...
                         </>
                       ) : (
@@ -911,18 +826,6 @@ export default function ProfileSettingsPage() {
                   </div>
                 </div>
 
-                {deleteStatus && (
-                  <p
-                    role={deleteStatus.type === "error" ? "alert" : "status"}
-                    className={`text-sm ${
-                      deleteStatus.type === "error"
-                        ? "text-red-400"
-                        : "text-emerald-400"
-                    }`}
-                  >
-                    {deleteStatus.text}
-                  </p>
-                )}
               </motion.form>
             )}
           </AnimatePresence>

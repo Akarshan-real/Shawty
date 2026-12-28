@@ -1,10 +1,12 @@
 package io.github.akarshanreal.shawty.services;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.akarshanreal.shawty.config.WorkerProperties;
 import io.github.akarshanreal.shawty.enums.EmailReason;
 import io.github.akarshanreal.shawty.models.User;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -24,7 +26,6 @@ import java.util.List;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @EnableConfigurationProperties(WorkerProperties.class)
 public class WorkerEmailService {
 
@@ -34,6 +35,20 @@ public class WorkerEmailService {
 
     private final WorkerProperties properties;
     private final ObjectMapper objectMapper;
+    private final boolean prod;
+
+    @Autowired
+    public WorkerEmailService(WorkerProperties properties,
+                              ObjectMapper objectMapper,
+                              @Value("${app.prod:false}") boolean prod) {
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        this.prod = prod;
+    }
+
+    public WorkerEmailService(WorkerProperties properties, ObjectMapper objectMapper) {
+        this(properties, objectMapper, false);
+    }
 
     public record ExpiringLinkPayload(
             String shortCode,
@@ -43,6 +58,7 @@ public class WorkerEmailService {
     ) {
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private record WorkerEnqueueRequest(
             String email,
             String username,
@@ -54,11 +70,11 @@ public class WorkerEmailService {
     }
 
     public boolean isConfigured() {
-        return properties.isConfigured();
+        return properties.isConfigured(prod);
     }
 
     public String publicBaseUrl() {
-        String base = properties.publicBaseUrl();
+        String base = properties.resolvedPublicBaseUrl(prod);
         return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
     }
 
@@ -91,12 +107,12 @@ public class WorkerEmailService {
                              List<ExpiringLinkPayload> links,
                              String otp,
                              Integer expiresInMinutes) {
-        if (!properties.isConfigured()) {
+        if (!isConfigured()) {
             log.debug("event=worker_email_skipped reason={} cause=not_configured", reason);
             return false;
         }
 
-        String baseUrl = properties.url().trim();
+        String baseUrl = properties.resolvedUrl(prod);
         String endpoint = (baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl) + "/enqueue";
 
         try {

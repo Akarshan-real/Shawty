@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/env";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://shawty.leshgo.win";
+  const baseUrl = getSiteUrl();
   const now = new Date();
 
   return [

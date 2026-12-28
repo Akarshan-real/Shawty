@@ -115,9 +115,15 @@ public class SecurityConfig {
      */
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.cors.allowed-origins:}") String allowedOrigins) {
+            @Value("${app.prod:false}") boolean prod,
+            @Value("${app.cors.allowed-origins:}") String allowedOrigins,
+            @Value("${app.cors.dev-allowed-origins:http://localhost:3000}") String devAllowedOrigins,
+            @Value("${app.cors.prod-allowed-origins:https://shawty.leshgo.win}") String prodAllowedOrigins) {
+        String effectiveOrigins = (allowedOrigins != null && !allowedOrigins.isBlank())
+                ? allowedOrigins
+                : (prod ? prodAllowedOrigins : devAllowedOrigins);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        List<String> origins = Arrays.stream(allowedOrigins == null ? new String[0] : allowedOrigins.split(","))
+        List<String> origins = Arrays.stream(effectiveOrigins == null ? new String[0] : effectiveOrigins.split(","))
                 .map(String::trim)
                 .map(origin -> origin.endsWith("/") ? origin.substring(0, origin.length() - 1) : origin)
                 .filter(origin -> !origin.isEmpty())
@@ -164,6 +170,7 @@ public class SecurityConfig {
                                 "/api/users/login",
                                 "/api/auth/refresh",
                                 "/api/auth/forgot-password",
+                                "/api/auth/verify-reset-otp",
                                 "/api/auth/reset-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/links").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**",

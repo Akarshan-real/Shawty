@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import BackgroundPaths from "@/components/kokonutui/background-paths";
 import Navbar from "@/components/Navbar";
 import { Datatable1 } from "@/components/ui/datatable-1";
+import { toast } from "@/components/ui/toast";
 import { useAuthStore } from "@/hooks/useZustand";
 import {
   ApiRequestError,
@@ -22,7 +23,6 @@ export default function ProfileLinksPage() {
 
   const [links, setLinks] = useState<LinkResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [deletingCode, setDeletingCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -36,7 +36,6 @@ export default function ProfileLinksPage() {
 
     let cancelled = false;
     setLoading(true);
-    setError(null);
 
     listMyLinks()
       .then((myLinks) => {
@@ -48,11 +47,14 @@ export default function ProfileLinksPage() {
         if (cancelled) {
           return;
         }
-        setError(
-          err instanceof ApiRequestError
-            ? err.message
-            : "Could not load your links.",
-        );
+        toast.add({
+          type: "error",
+          title: "Failed to load links",
+          description:
+            err instanceof ApiRequestError
+              ? err.message
+              : "Could not load your links.",
+        });
       })
       .finally(() => {
         if (!cancelled) {
@@ -67,16 +69,24 @@ export default function ProfileLinksPage() {
 
   const handleDeleteLink = async (shortCode: string) => {
     setDeletingCode(shortCode);
-    setError(null);
     try {
       await deleteMyLink(shortCode);
       setLinks((prev) => prev.filter((link) => link.shortCode !== shortCode));
+      toast.add({
+        type: "success",
+        title: "Link deleted",
+        description: `/${shortCode} has been removed.`,
+      });
     } catch (err) {
-      setError(
+      const message =
         err instanceof ApiRequestError
           ? err.message
-          : "Could not delete short link.",
-      );
+          : "Could not delete short link.";
+      toast.add({
+        type: "error",
+        title: "Delete failed",
+        description: message,
+      });
     } finally {
       setDeletingCode(null);
     }
@@ -108,12 +118,6 @@ export default function ProfileLinksPage() {
         <Navbar />
 
         <main className="w-full max-w-5xl mx-auto px-4 pt-24 pb-16 flex flex-col gap-4">
-          {error && (
-            <p role="alert" className="text-sm text-red-400 px-2">
-              {error}
-            </p>
-          )}
-
           <Datatable1
             links={links}
             loading={loading}

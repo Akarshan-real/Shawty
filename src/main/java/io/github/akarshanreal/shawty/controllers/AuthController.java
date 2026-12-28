@@ -6,6 +6,7 @@ import io.github.akarshanreal.shawty.dtos.ForgotPasswordRequest;
 import io.github.akarshanreal.shawty.dtos.OtpSentResponse;
 import io.github.akarshanreal.shawty.dtos.RefreshRequest;
 import io.github.akarshanreal.shawty.dtos.ResetPasswordRequest;
+import io.github.akarshanreal.shawty.dtos.VerifyResetOtpRequest;
 import io.github.akarshanreal.shawty.models.User;
 import io.github.akarshanreal.shawty.services.JwtService;
 import io.github.akarshanreal.shawty.services.OtpService;
@@ -66,6 +67,19 @@ public class AuthController {
                 "If an account exists for that email, a verification code has been sent.",
                 OtpService.OTP_TTL.toSeconds(),
                 OtpService.RESEND_COOLDOWN.toSeconds()));
+    }
+
+    @Operation(summary = "Verify a password reset verification code without consuming it")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Verification code is valid"),
+            @ApiResponse(responseCode = "400", description = "Invalid or expired verification code", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "429", description = "Rate limit exceeded", content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "503", description = "Verification service unavailable", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    @PostMapping("/verify-reset-otp")
+    public ResponseEntity<Void> verifyResetOtp(@Valid @RequestBody VerifyResetOtpRequest request) {
+        userService.verifyPasswordResetOtp(request.email(), request.otp());
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Reset password using an emailed verification code")

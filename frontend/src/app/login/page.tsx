@@ -12,8 +12,11 @@ import { Swirling } from "@/components/swirling";
 import { Input as HoverInput } from "@/components/ui/hover-input";
 import { LiquidButton } from "@/components/ui/liquid-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toast";
 import { useAuthStore } from "@/hooks/useZustand";
 import { ApiRequestError, loginUser } from "@/lib/api";
+import { loginSchema } from "@/lib/schemas";
+import { zodResolver } from "@/lib/zod-resolver";
 
 interface LoginFormValues {
     usernameOrEmail: string;
@@ -24,7 +27,6 @@ export default function LoginPage() {
     const router = useRouter();
     const setAuth = useAuthStore((state) => state.setAuth);
     const hasHydrated = useAuthStore((state) => state.hasHydrated);
-    const [serverError, setServerError] = useState<string | null>(null);
 
     const {
         register,
@@ -32,6 +34,7 @@ export default function LoginPage() {
         watch,
         formState: { errors, isSubmitting },
     } = useForm<LoginFormValues>({
+        resolver: zodResolver(loginSchema),
         defaultValues: {
             usernameOrEmail: "",
             password: "",
@@ -42,20 +45,28 @@ export default function LoginPage() {
     const passwordValue = watch("password") ?? "";
 
     const onSubmit = async (values: LoginFormValues) => {
-        setServerError(null);
         try {
             const auth = await loginUser({
                 usernameOrEmail: values.usernameOrEmail.trim(),
                 password: values.password,
             });
             setAuth(auth);
+            toast.add({
+                type: "success",
+                title: "Welcome back",
+                description: `Signed in as ${auth.user.username}.`,
+            });
             router.push("/");
         } catch (err) {
-            if (err instanceof ApiRequestError) {
-                setServerError(err.message);
-            } else {
-                setServerError("Could not reach the server. Please try again.");
-            }
+            const message =
+                err instanceof ApiRequestError
+                    ? err.message
+                    : "Could not reach the server. Please try again.";
+            toast.add({
+                type: "error",
+                title: "Log in failed",
+                description: message,
+            });
         }
     };
 
@@ -63,11 +74,11 @@ export default function LoginPage() {
         <div className="min-h-screen w-full flex flex-col bg-[#030303] text-white">
             <BackgroundPaths
                 id="upperDiv"
-                className="min-h-screen w-full flex flex-col items-center justify-start bg-[#030303] text-white relative"
+                className="min-h-screen w-full flex flex-col items-center justify-start bg-[#030303] text-white relative pt-24 pb-10"
             >
                 <Navbar />
 
-            <div className="py-16 px-10 sm:px-24 rounded-full bg-[rgba(135,135,135,0.13)] w-280 max-w-[95vw] min-h-130 my-auto flex flex-col justify-center items-center">
+            <div className="py-12 px-6 sm:py-16 sm:px-12 md:px-24 rounded-3xl md:rounded-full bg-[rgba(135,135,135,0.13)] w-full max-w-[92vw] sm:max-w-[95vw] lg:w-280 min-h-0 md:min-h-130 my-auto flex flex-col justify-center items-center">
                 {!hasHydrated ? (
                     <div className="w-full flex flex-col md:flex-row items-center justify-center gap-10 md:gap-16">
                         <div className="flex flex-col items-center gap-4">
@@ -98,7 +109,7 @@ export default function LoginPage() {
                             alt="Log in"
                             width={144}
                             height={144}
-                            className="h-36 w-36 object-contain"
+                            className="h-24 w-24 sm:h-36 sm:w-36 object-contain"
                         />
                         <p className="text-sm text-white/70">
                             No account? <Link href="/signup" className="text-white underline">Sign up</Link>
@@ -120,9 +131,7 @@ export default function LoginPage() {
                                 label="Username or email"
                                 value={usernameOrEmailValue}
                                 autoComplete="username"
-                                {...register("usernameOrEmail", {
-                                    required: "Username or email is required.",
-                                })}
+                                {...register("usernameOrEmail")}
                             />
                             {errors.usernameOrEmail && (
                                 <p role="alert" className="mt-1 text-sm text-red-400">
@@ -138,9 +147,7 @@ export default function LoginPage() {
                                 label="Password"
                                 value={passwordValue}
                                 autoComplete="current-password"
-                                {...register("password", {
-                                    required: "Password is required.",
-                                })}
+                                {...register("password")}
                             />
                             {errors.password && (
                                 <p role="alert" className="mt-1 text-sm text-red-400">
@@ -156,10 +163,6 @@ export default function LoginPage() {
                                 </Link>
                             </div>
                         </div>
-
-                        {serverError && (
-                            <p role="alert" className="text-sm text-red-400">{serverError}</p>
-                        )}
 
                         <LiquidButton
                             type="submit"

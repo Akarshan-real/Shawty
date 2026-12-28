@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import { Geist_Mono, Geist } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import ClickSpark from "@/components/ClickSpark";
 import SmoothScroll from "@/components/SmoothScroll";
 import TopProgressBar from "@/components/TopProgressBar";
+import { Toaster } from "@/components/ui/toast";
+import { getSiteUrl } from "@/lib/env";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
@@ -31,10 +34,12 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://shawty.leshgo.win"),
+  metadataBase: new URL(siteUrl),
   title: {
-    default: "Shawty — Fast, Self-Healing URL Shortener",
+    default: "Shawty — Fast URL Shortener",
     template: "%s | Shawty",
   },
   description:
@@ -59,7 +64,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "https://shawty.leshgo.win",
+    url: siteUrl,
     siteName: "Shawty",
     title: "Shawty — Fast, Self-Healing URL Shortener",
     description:
@@ -91,12 +96,23 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={cn("h-full", "antialiased", lora.variable, geistMono.variable, "font-sans", geist.variable)}
     >
       <body className="min-h-full flex flex-col font-sans bg-[#030303] text-white">
-        <TopProgressBar />
-        <SmoothScroll>
-          <div className="relative z-10 flex min-h-screen w-full flex-col bg-[#030303] text-white">
-            {children}
-          </div>
-        </SmoothScroll>
+        <Toaster>
+          <TopProgressBar />
+          <SmoothScroll>
+            <ClickSpark
+              sparkColor="#fff"
+              shape="line"
+              sparkCount={10}
+              sparkSize={14}
+              sparkRadius={22}
+              duration={300}
+            >
+              <div className="relative z-10 flex min-h-screen w-full flex-col bg-[#030303] text-white">
+                {children}
+              </div>
+            </ClickSpark>
+          </SmoothScroll>
+        </Toaster>
       </body>
     </html>
   );

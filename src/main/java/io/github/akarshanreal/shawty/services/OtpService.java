@@ -90,7 +90,15 @@ public class OtpService {
         log.info("event=otp_sent purpose={} userId={}", purpose.getKeySegment(), user.getId());
     }
 
+    public void verify(User user, OtpPurpose purpose, String rawOtp) {
+        verifyInternal(user, purpose, rawOtp, false);
+    }
+
     public void verifyAndConsume(User user, OtpPurpose purpose, String rawOtp) {
+        verifyInternal(user, purpose, rawOtp, true);
+    }
+
+    private void verifyInternal(User user, OtpPurpose purpose, String rawOtp, boolean consume) {
         String codeKey = codeKey(purpose, user.getId());
         String attemptsKey = attemptsKey(purpose, user.getId());
         String cooldownKey = cooldownKey(purpose, user.getId());
@@ -138,8 +146,10 @@ public class OtpService {
             throw new InvalidRequestException("Invalid or expired verification code.");
         }
 
-        deleteQuietly(codeKey, attemptsKey, cooldownKey);
-        log.info("event=otp_verified purpose={} userId={}", purpose.getKeySegment(), user.getId());
+        if (consume) {
+            deleteQuietly(codeKey, attemptsKey, cooldownKey);
+        }
+        log.info("event=otp_verified purpose={} userId={} consumed={}", purpose.getKeySegment(), user.getId(), consume);
     }
 
     private void deleteQuietly(String... keys) {

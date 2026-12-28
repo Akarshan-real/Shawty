@@ -96,6 +96,11 @@ public class RateLimitInterceptor implements HandlerInterceptor {
                     rateLimitService.resolveClientIp(request), policies.otp(), response);
             return true;
         }
+        if ("POST".equals(method) && "/api/auth/verify-reset-otp".equals(path)) {
+            rateLimitService.enforce("verify_reset_otp", "ip",
+                    rateLimitService.resolveClientIp(request), policies.otp(), response);
+            return true;
+        }
         if ("POST".equals(method) && "/api/auth/reset-password".equals(path)) {
             rateLimitService.enforce("reset_password", "ip",
                     rateLimitService.resolveClientIp(request), policies.otp(), response);

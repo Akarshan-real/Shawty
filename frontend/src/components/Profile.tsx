@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { FileText, Home, Link2, LogOut, Settings } from "lucide-react";
 import { startTopProgress } from "@/components/TopProgressBar";
+import { toast } from "@/components/ui/toast";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +45,11 @@ export default function Profile() {
   const handleLogout = () => {
     startTopProgress();
     clearAuth();
+    toast.add({
+      type: "info",
+      title: "Logged out",
+      description: "See you next time!",
+    });
     router.push("/");
   };
 

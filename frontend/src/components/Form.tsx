@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useForm } from "react-hook-form";
+import { shortenLinkSchema } from "@/lib/schemas";
+import { zodResolver } from "@/lib/zod-resolver";
 import { Input as HoverInput } from "./ui/hover-input";
 import { LiquidButton } from "./ui/liquid-button";
 import { CopyCode } from "./ui/text-copy";
@@ -36,6 +38,7 @@ const Form = ({
         watch,
         formState: { errors, isSubmitting },
     } = useForm<ShortenFormValues>({
+        resolver: zodResolver(shortenLinkSchema),
         defaultValues: {
             longUrl: "",
         },
@@ -46,24 +49,7 @@ const Form = ({
     const isLabelRaised = isInputFocused || longUrlValue.length > 0;
     const hasResult = Boolean(resultUrl);
 
-    const longUrlField = register("longUrl", {
-        required: "URL is required.",
-        validate: (value) => {
-            const trimmed = value.trim();
-            if (trimmed.length < 4 || trimmed.length > 2000) {
-                return "URL must be between 4 and 2000 characters.";
-            }
-            try {
-                const parsed = new URL(trimmed);
-                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-                    return "URL must be an absolute http or https URL.";
-                }
-                return true;
-            } catch {
-                return "URL is not valid.";
-            }
-        },
-    });
+    const longUrlField = register("longUrl");
 
     const onSubmit = async (values: ShortenFormValues) => {
         const trimmed = values.longUrl.trim();
@@ -110,7 +96,7 @@ const Form = ({
                             animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                             exit={{ opacity: 0, scale: 0.96, filter: "blur(6px)" }}
                             transition={{ duration: 0.22, ease: "easeInOut" }}
-                            className={`relative w-full rounded-full px-10 outline-none transition-[padding,background-color] duration-300 ease-out ${
+                            className={`relative w-full rounded-full px-6 sm:px-10 outline-none transition-[padding,background-color] duration-300 ease-out ${
                                 isLabelRaised ? "pt-9 pb-5 bg-[rgba(135,135,135,0.13)]" : "py-5 bg-transparent"
                             }`}
                         >
