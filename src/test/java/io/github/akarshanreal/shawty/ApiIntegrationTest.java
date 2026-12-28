@@ -52,6 +52,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -440,6 +441,9 @@ class ApiIntegrationTest {
 
     @Test
     void adminEmailIntelligenceRequiresAdminAndReturnsResult() throws Exception {
+        mockMvc.perform(head("/api/health")).andExpect(status().isOk());
+        mockMvc.perform(head("/actuator/health")).andExpect(status().isOk());
+
         mockMvc.perform(get("/api/admin/email-intelligence").param("email", "press@figma.com"))
                 .andExpect(status().isUnauthorized());
 

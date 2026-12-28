@@ -177,6 +177,8 @@ public class SecurityConfig {
                                 "/api/health", "/api/health/**",
                                 "/swagger-ui.html", "/swagger-ui/**",
                                 "/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/actuator/health", "/actuator/health/**",
+                                "/api/health", "/api/health/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/*").permitAll()
                         .requestMatchers("/error").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
